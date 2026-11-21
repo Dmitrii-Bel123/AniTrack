@@ -109,3 +109,10 @@ class ClubSerializer(serializers.ModelSerializer):
         model = AnimeClub
         fields = ['id', 'name', 'description', 'owner', 'members', 'created_at']
         read_only_fields = ['members', 'owner']
+
+class ClubDetailSerializer(serializers.ModelSerializer):
+    animes = AnimeShortSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = AnimeClub
+        fields = ['id', 'name', 'description', 'animes']

@@ -4,14 +4,16 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.exceptions import PermissionDenied
 from django_filters.rest_framework import DjangoFilterBackend
 
 
 from .serializers import (UserAnimeListSerializer, UserAnimeDetailSerializer,
                           AnimeSearchSerializer, AnimeCreateSerializer, StatisticSerializer,
-                          ClubSerializer, AnimeShortSerializer)
+                          ClubSerializer, AnimeShortSerializer, ClubDetailSerializer)
 from .models import UserAnime, AnimeClub
 from .services import search_anime, get_or_create_anime, fetch_anime_detail
+from .permissions import IsOwnerOrReadOnly
 
 
 
@@ -228,9 +230,11 @@ class ClubListView(generics.ListCreateAPIView):
         serializer.save(owner=self.request.user)
 
 
+class ClubDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = AnimeClub.objects.prefetch_related('animes__genres')
+    serializer_class = ClubDetailSerializer
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly, ]
 
-class ClubDetailView(APIView):
-    pass
 
 
 class ClubAnimeDetailView(APIView):
@@ -242,5 +246,5 @@ class ClubMembershipView(APIView):
     pass
 
 
-class ClubAnimeListView(APIView):
-    pass
+# class ClubAnimeListView(APIView):
+#     pass

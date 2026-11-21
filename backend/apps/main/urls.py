@@ -1,6 +1,6 @@
 from django.urls import path
 from .views import UserAnimeListView, UserAnimeDetailView, AnimeSearchView, AddAnimeToListView, StatisticsView, \
-    ExportCollectionView, ClubListView, ClubDetailView, ClubAnimeDetailView, ClubMembershipView, ClubAnimeListView
+    ExportCollectionView, ClubListView, ClubDetailView, ClubAnimeDetailView, ClubMembershipView
 
 urlpatterns = [
     # User routs
@@ -21,10 +21,10 @@ urlpatterns = [
     path('clubs/', ClubListView.as_view()), # GET - список клубов, POST - Создать клуб, Поиск /?search=
 
     # GET - детали клуба, # PATCH - изменить клуб, # Delete - удалить свой клуб
-    path('clubs/<int:club_id>/', ClubDetailView.as_view()),
+    path('clubs/<int:pk>/', ClubDetailView.as_view()),
 
     # Список аниме внутри клуба
-    path('clubs/<int:club_id>/anime', ClubAnimeListView.as_view()),
+    # path('clubs/<int:club_id>/anime', ClubAnimeListView.as_view()),
 
     # Конкретное аниме/удалить
     # А лучше сделать GET anime/<mal_id>/ для универсального переиспользуемого доступа без user_anime.
