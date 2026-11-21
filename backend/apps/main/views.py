@@ -8,8 +8,9 @@ from django_filters.rest_framework import DjangoFilterBackend
 
 
 from .serializers import (UserAnimeListSerializer, UserAnimeDetailSerializer,
-                          AnimeSearchSerializer, AnimeCreateSerializer, StatisticSerializer)
-from .models import UserAnime
+                          AnimeSearchSerializer, AnimeCreateSerializer, StatisticSerializer,
+                          ClubSerializer, AnimeShortSerializer)
+from .models import UserAnime, AnimeClub
 from .services import search_anime, get_or_create_anime, fetch_anime_detail
 
 
@@ -207,3 +208,39 @@ class ExportCollectionView(APIView):
         return Response(serializer.data, headers={
             "Content-Type": "application/json",
             "Content-Disposition": 'attachment; filename="collection.json"',})
+
+
+class ClubListView(generics.ListCreateAPIView):
+    """
+       GET /api/anime/clubs/
+       GET /api/anime/clubs?ordering=members
+       GET /api/anime/my?search=Romance
+    """
+    queryset = AnimeClub.objects.all().annotate(member_count=Count('members'))
+    serializer_class = ClubSerializer
+    # permission_classes = [IsAuthenticated,]
+    filter_backends = [OrderingFilter, SearchFilter]
+    ordering_fields = ['member_count', 'created_at']
+    ordering = ['-member_count']
+    search_fields = ['name']
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+
+
+class ClubDetailView(APIView):
+    pass
+
+
+class ClubAnimeDetailView(APIView):
+    serializer = AnimeShortSerializer()
+    pass
+
+
+class ClubMembershipView(APIView):
+    pass
+
+
+class ClubAnimeListView(APIView):
+    pass

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from .models import UserAnime, Genre, Anime
+from apps.users.serializers import PublicUserSerializer
+from .models import UserAnime, Genre, Anime, AnimeClub
 
 
 # ─── Вспомогательные ─────────────────────────────────────────────────────────
@@ -89,6 +90,7 @@ class AnimeCreateSerializer(serializers.Serializer):
         return value
 
 
+# ─── Statistic ────────────────────────────────────────────────────────────────
 class StatisticSerializer(serializers.Serializer):
     total_anime = serializers.IntegerField()
     want = serializers.IntegerField()
@@ -97,3 +99,13 @@ class StatisticSerializer(serializers.Serializer):
     dropped = serializers.IntegerField()
     avg_rate = serializers.FloatField()
     total_episodes = serializers.IntegerField()
+
+
+# ─── Anime Clubs ────────────────────────────────────────────────────────────────
+class ClubSerializer(serializers.ModelSerializer):
+    owner = PublicUserSerializer(read_only=True)
+
+    class Meta:
+        model = AnimeClub
+        fields = ['id', 'name', 'description', 'owner', 'members', 'created_at']
+        read_only_fields = ['members', 'owner']
