@@ -26,15 +26,42 @@ def search_anime(query: str) -> list:
 def fetch_anime_detail(mal_id: int) -> dict:
     """Получить полные данные об аниме по mal_id."""
     url = f'{JIKAN_API_URL}anime/{mal_id}/'
+    response = requests.get(url, timeout=10)
+    response.raise_for_status()
+    body = response.json()
+    anime = body.get('data') if isinstance(body, dict) else None
+    if not isinstance(anime, dict) or anime.get('mal_id') != mal_id:
+        raise requests.RequestException('Некорректный ответ jikan')
+    return anime
 
-    try:
-        response = requests.get(url, timeout=10)
-        response.raise_for_status()
-        data=response.json()
-        return data.get("data", {})
-    except requests.RequestException as e:
-        logger.warning(f"API error: {e}")
-        return {}
+
+def format_anime_details(jikan_data):
+    return {
+        # Из Jikan
+        "mal_id": jikan_data.get("mal_id"),
+        "url": jikan_data.get("url"),
+        "title": jikan_data.get("title"),
+        "title_japanese": jikan_data.get("title_japanese"),
+        "source": jikan_data.get("source"),
+        "synopsis": jikan_data.get("synopsis"),
+        "episodes": jikan_data.get("episodes"),
+        "status": jikan_data.get("status"),  # OnAir / Finished и т.д.
+        "airing": jikan_data.get("airing"),  # Выходит ли еще
+        "score": jikan_data.get("score"),  # оценка MAL
+        "year": jikan_data.get("year"),
+        "poster": (
+            jikan_data.get("images", {})
+            .get("jpg", {})
+            .get("large_image_url")  # large — для детальной страницы
+        ),
+        "genres": [
+            g["name"] for g in jikan_data.get("genres", [])
+        ],
+        "studios": [
+            s["name"] for s in jikan_data.get("studios", [])
+        ],
+        "trailer": (jikan_data.get("trailer") or {}).get("url")
+    }
 
 
 def get_or_create_anime(mal_id: int) -> Anime:

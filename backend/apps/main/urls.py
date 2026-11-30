@@ -27,8 +27,7 @@ urlpatterns = [
     # path('clubs/<int:club_id>/anime', ClubAnimeListView.as_view()),
 
     # Конкретное аниме/удалить
-    # А лучше сделать GET anime/<mal_id>/ для универсального переиспользуемого доступа без user_anime.
-    path('clubs/<int:club_id>/anime/<int:mal_id>/', ClubAnimeDetailView.as_view()),
+    path('<int:mal_id>/', ClubAnimeDetailView.as_view()),
 
     # Подписка/Отписка
     path('clubs/<int:club_id>/membership', ClubMembershipView.as_view()),

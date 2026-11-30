@@ -1,4 +1,7 @@
+import requests
+
 from django.db.models import Count, Avg, Q, Sum
+from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
@@ -11,8 +14,8 @@ from django_filters.rest_framework import DjangoFilterBackend
 from .serializers import (UserAnimeListSerializer, UserAnimeDetailSerializer,
                           AnimeSearchSerializer, AnimeCreateSerializer, StatisticSerializer,
                           ClubSerializer, AnimeShortSerializer, ClubDetailSerializer)
-from .models import UserAnime, AnimeClub
-from .services import search_anime, get_or_create_anime, fetch_anime_detail
+from .models import UserAnime, AnimeClub, Anime
+from .services import search_anime, get_or_create_anime, fetch_anime_detail, format_anime_details
 from .permissions import IsOwnerOrReadOnly
 
 
@@ -74,32 +77,7 @@ class UserAnimeDetailView(generics.RetrieveUpdateDestroyAPIView):
         user_data = UserAnimeDetailSerializer(user_anime).data
 
         response_data = {
-            # Из Jikan
-            "mal_id": jikan_data.get("mal_id"),
-            "url": jikan_data.get("url"),
-            "title": jikan_data.get("title"),
-            "title_japanese": jikan_data.get("title_japanese"),
-            "source": jikan_data.get("source"),
-            "synopsis": jikan_data.get("synopsis"),
-            "episodes": jikan_data.get("episodes"),
-            "status": jikan_data.get("status"),  # OnAir / Finished и т.д.
-            "airing": jikan_data.get("airing"), # Выходит ли еще
-            "score": jikan_data.get("score"),  # оценка MAL
-            "year": jikan_data.get("year"),
-            "poster": (
-                jikan_data.get("images", {})
-                .get("jpg", {})
-                .get("large_image_url")  # large — для детальной страницы
-            ),
-            "genres": [
-                g["name"] for g in jikan_data.get("genres", [])
-            ],
-            "studios": [
-                s["name"] for s in jikan_data.get("studios", [])
-            ],
-            "trailer": (
-                jikan_data.get("trailer", {}).get("url")
-            ),
+            **format_anime_details(jikan_data),
 
             # Данные пользователя поверх
             "user_anime_id": user_data["id"],
@@ -236,15 +214,51 @@ class ClubDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly, ]
 
 
-
 class ClubAnimeDetailView(APIView):
-    serializer = AnimeShortSerializer()
-    pass
+    def get(self, request, mal_id):
+        try:
+            jikan_data = fetch_anime_detail(mal_id)
+        except requests.Timeout:
+            return Response(
+                {'detail': 'Jikan не овтетил вовремя'},
+                status=status.HTTP_504_GATEWAY_TIMEOUT
+            )
+        except requests.RequestException as exc:
+            if exc.response is not None and exc.response.status_code == 404:
+                return Response(
+                    {'detail': 'Аниме не найдено'},
+                    status = status.HTTP_404_NOT_FOUND
+                )
+            return Response(
+                {'detail': 'Не удалось загрузить данные из Jikan'},
+                status = status.HTTP_502_BAD_GATEWAY
+            )
+        return Response(format_anime_details(jikan_data))
 
 
 class ClubMembershipView(APIView):
-    pass
+    """
+    Подписка/Отписка
+    """
+    permission_classes = [IsAuthenticated,]
 
+    def post(self, request, club_id):
+        # Подписка
+        user = self.request.user
+        club = get_object_or_404(AnimeClub, pk=club_id)
+        if user.pk == club.owner_id:
+            return Response({"detail":"Owner cannot be member"}, status=status.HTTP_400_BAD_REQUEST)
+        if club.members.filter(pk=user.pk).exists():
+            return Response({"detail":"User already member"}, status=status.HTTP_400_BAD_REQUEST)
+        club.members.add(user)
+        return Response({"detail": "Member added successfully"}, status=status.HTTP_201_CREATED)
 
-# class ClubAnimeListView(APIView):
-#     pass
+    def delete(self, request, club_id):
+        # Отписка
+        user = self.request.user
+        club = get_object_or_404(AnimeClub, pk=club_id)
+        if not club.members.filter(pk=user.pk).exists():
+            return Response({"detail": "User is not member"}, status=status.HTTP_400_BAD_REQUEST)
+        club.members.remove(user)
+        return Response({"detail": "Member deleted successfully"}, status=status.HTTP_200_OK)
+
