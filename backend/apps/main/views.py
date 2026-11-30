@@ -196,9 +196,9 @@ class ClubListView(generics.ListCreateAPIView):
        GET /api/anime/clubs?ordering=members
        GET /api/anime/my?search=Romance
     """
-    queryset = AnimeClub.objects.all().annotate(member_count=Count('members'))
+    queryset = AnimeClub.objects.all().select_related('owner').annotate(member_count=Count('members'))
     serializer_class = ClubSerializer
-    # permission_classes = [IsAuthenticated,]
+    permission_classes = [IsAuthenticated,]
     filter_backends = [OrderingFilter, SearchFilter]
     ordering_fields = ['member_count', 'created_at']
     ordering = ['-member_count']
@@ -215,6 +215,8 @@ class ClubDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class ClubAnimeDetailView(APIView):
+    permission_classes = [IsAuthenticated,]
+
     def get(self, request, mal_id):
         try:
             jikan_data = fetch_anime_detail(mal_id)
@@ -250,7 +252,7 @@ class ClubMembershipView(APIView):
             return Response({"detail":"Owner cannot be member"}, status=status.HTTP_400_BAD_REQUEST)
         if club.members.filter(pk=user.pk).exists():
             return Response({"detail":"User already member"}, status=status.HTTP_400_BAD_REQUEST)
-        club.members.add(user)
+        club.members.add(user) # Защитить от повторного входа/выхода
         return Response({"detail": "Member added successfully"}, status=status.HTTP_201_CREATED)
 
     def delete(self, request, club_id):

@@ -104,15 +104,30 @@ class StatisticSerializer(serializers.Serializer):
 # ─── Anime Clubs ────────────────────────────────────────────────────────────────
 class ClubSerializer(serializers.ModelSerializer):
     owner = PublicUserSerializer(read_only=True)
+    member_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = AnimeClub
-        fields = ['id', 'name', 'description', 'owner', 'members', 'created_at']
-        read_only_fields = ['members', 'owner']
+        fields = ['id', 'name', 'description', 'owner', 'member_count', 'created_at']
+        read_only_fields = ['member_count', 'owner']
 
 class ClubDetailSerializer(serializers.ModelSerializer):
     animes = AnimeShortSerializer(many=True, read_only=True)
+    is_member = serializers.SerializerMethodField()
+    is_owner = serializers.SerializerMethodField()
+
+    def get_is_member(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return obj.members.filter(id=request.user.id).exists()
+        return False
+
+    def get_is_owner(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return request.user.pk == obj.owner_id
+        return False
 
     class Meta:
         model = AnimeClub
-        fields = ['id', 'name', 'description', 'animes']
+        fields = ['id', 'name', 'description', 'animes', 'is_member', 'is_owner']
