@@ -13,7 +13,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 
 from .serializers import (UserAnimeListSerializer, UserAnimeDetailSerializer,
                           AnimeSearchSerializer, AnimeCreateSerializer, StatisticSerializer,
-                          ClubSerializer, AnimeShortSerializer, ClubDetailSerializer)
+                          ClubSerializer, AnimeShortSerializer, ClubDetailSerializer, ClubAnimeCreateSerializer)
 from .models import UserAnime, AnimeClub, Anime
 from .services import search_anime, get_or_create_anime, fetch_anime_detail, format_anime_details
 from .permissions import IsOwnerOrReadOnly
@@ -263,4 +263,30 @@ class ClubMembershipView(APIView):
             return Response({"detail": "User is not member"}, status=status.HTTP_400_BAD_REQUEST)
         club.members.remove(user)
         return Response({"detail": "Member deleted successfully"}, status=status.HTTP_200_OK)
+
+
+class AddAnimeToClubView(APIView):
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly,]
+
+    def post(self, request, club_id):
+        club = get_object_or_404(AnimeClub, pk=club_id)
+        self.check_object_permissions(self.request, club)
+        serializer = ClubAnimeCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        mal_id = serializer.validated_data['mal_id']
+        try:
+            anime = get_or_create_anime(mal_id)
+        except Exception:
+            return Response({"detail":"Ошибка при получении аниме"}, status=status.HTTP_502_BAD_GATEWAY)
+        club.animes.add(anime)
+        return Response({"detail": "Anime added successfully"}, status=status.HTTP_200_OK)
+
+class RemoveAnimeFromClubView(APIView):
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly, ]
+    def delete(self, request, club_id, mal_id):
+        club = get_object_or_404(AnimeClub, pk=club_id)
+        self.check_object_permissions(self.request, club)
+        anime = get_object_or_404(club.animes, mal_id=mal_id)
+        club.animes.remove(anime)
+        return Response({"detail": "Anime deleted successfully"}, status=status.HTTP_200_OK)
 

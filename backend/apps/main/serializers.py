@@ -131,3 +131,13 @@ class ClubDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = AnimeClub
         fields = ['id', 'name', 'description', 'animes', 'is_member', 'is_owner']
+
+
+class ClubAnimeCreateSerializer(serializers.Serializer):
+    mal_id = serializers.IntegerField()
+
+    # В целом этот метод можно заменить на min_value, если передать его в параметры IntegerField()
+    def validate_mal_id(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Mal id must be positive')
+        return value

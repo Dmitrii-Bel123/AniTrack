@@ -1,6 +1,7 @@
 from django.urls import path
-from .views import UserAnimeListView, UserAnimeDetailView, AnimeSearchView, AddAnimeToListView, StatisticsView, \
-    ExportCollectionView, ClubListView, ClubDetailView, ClubAnimeDetailView, ClubMembershipView
+from .views import (UserAnimeListView, UserAnimeDetailView, AnimeSearchView, AddAnimeToListView, StatisticsView, \
+    ExportCollectionView, ClubListView, ClubDetailView, ClubAnimeDetailView, ClubMembershipView, AddAnimeToClubView, \
+    RemoveAnimeFromClubView)
 
 urlpatterns = [
     # User routs
@@ -19,16 +20,9 @@ urlpatterns = [
 
     # Club
     path('clubs/', ClubListView.as_view()), # GET - список клубов, POST - Создать клуб, Поиск /?search=
-
-    # GET - детали клуба, # PATCH - изменить клуб, # Delete - удалить свой клуб
-    path('clubs/<int:pk>/', ClubDetailView.as_view()),
-
-    # Список аниме внутри клуба
-    # path('clubs/<int:club_id>/anime', ClubAnimeListView.as_view()),
-
-    # Конкретное аниме/удалить
-    path('<int:mal_id>/', ClubAnimeDetailView.as_view()),
-
-    # Подписка/Отписка
-    path('clubs/<int:club_id>/membership', ClubMembershipView.as_view()),
+    path('clubs/<int:pk>/', ClubDetailView.as_view()),     # GET - детали клуба, # Delete - удалить свой клуб
+    path('<int:mal_id>/', ClubAnimeDetailView.as_view()), # Конкретное аниме/удалить
+    path('clubs/<int:club_id>/membership/', ClubMembershipView.as_view()), # Подписка/Отписка
+    path('clubs/<int:club_id>/anime/<int:mal_id>/', RemoveAnimeFromClubView.as_view()),
+    path('clubs/<int:club_id>/anime/', AddAnimeToClubView.as_view())
     ]
