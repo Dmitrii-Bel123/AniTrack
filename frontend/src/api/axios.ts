@@ -1,59 +1,105 @@
-import axios from 'axios';
+import axios, { type InternalAxiosRequestConfig } from 'axios';
 
-const api = axios.create({
-  baseURL: '/api',  // Nginx проксирует /api/ → Django
-});
+interface SessionRequest extends InternalAxiosRequestConfig {
+  sessionVersion?: number;
+  retried?: boolean;
+}
 
-// Перед каждым запросом — подставляем access токен
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('access');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+interface RefreshResponse {
+  access: string;
+  refresh?: string;
+}
+
+const api = axios.create({ baseURL: '/api' });
+let sessionVersion = 0;
+let refreshInFlight: Promise<void> | undefined;
+
+export function clearSession() {
+  sessionVersion += 1;
+  refreshInFlight = undefined;
+  localStorage.removeItem('access');
+  localStorage.removeItem('refresh');
+}
+
+function redirectToLogin() {
+  clearSession();
+  window.location.replace('/login');
+}
+
+async function refreshSession(refresh: string, version: number) {
+  try {
+    const { data } = await axios.post<RefreshResponse>('/api/auth/token/refresh/', { refresh });
+    if (version !== sessionVersion || localStorage.getItem('refresh') !== refresh) {
+      throw new axios.CanceledError();
+    }
+
+    localStorage.setItem('access', data.access);
+    if (data.refresh) {
+      localStorage.setItem('refresh', data.refresh);
+    }
+  } catch (error) {
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    if (
+      (status === 400 || status === 401 || status === 403) &&
+      version === sessionVersion &&
+      localStorage.getItem('refresh') === refresh
+    ) {
+      redirectToLogin();
+    }
+    throw error;
+  } finally {
+    if (version === sessionVersion) {
+      refreshInFlight = undefined;
+    }
+  }
+}
+
+api.interceptors.request.use((config: SessionRequest) => {
+  if (config.sessionVersion !== undefined && config.sessionVersion !== sessionVersion) {
+    throw new axios.CanceledError();
+  }
+
+  config.sessionVersion = sessionVersion;
+  const access = localStorage.getItem('access');
+  if (access) {
+    config.headers.set('Authorization', `Bearer ${access}`);
   }
   return config;
 });
 
-// Если получили 401 — пробуем обновить токен
-api.interceptors.response.use(
-  (response) => response,  // всё ок — просто возвращаем ответ
-
-  async (error) => {
-    const originalRequest = error.config;
-
-    // 401 и мы ещё не пробовали рефрешить
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;  // флаг чтобы не зациклиться
-
-      const refresh = localStorage.getItem('refresh');
-
-      if (!refresh) {
-        // Рефреш токена нет — отправляем на логин
-        window.location.href = '/login';
-        return Promise.reject(error);
-      }
-
-      try {
-        const { data } = await axios.post('/api/auth/token/refresh/', {
-          refresh,
-        });
-
-        localStorage.setItem('access', data.access);
-
-        // Повторяем исходный запрос с новым токеном
-        originalRequest.headers.Authorization = `Bearer ${data.access}`;
-        return api(originalRequest);
-
-      } catch (e) {
-        // Рефреш токен тоже протух — на логин
-        localStorage.removeItem('access');
-        localStorage.removeItem('refresh');
-        window.location.href = '/login';
-        return Promise.reject(e);
-      }
-    }
-
-    return Promise.reject(error);
+api.interceptors.response.use(undefined, async (error: unknown) => {
+  if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+    throw error;
   }
-);
+
+  const request: SessionRequest | undefined = error.config;
+  if (!request || request.sessionVersion !== sessionVersion) {
+    throw error;
+  }
+
+  const access = localStorage.getItem('access');
+  const usedCurrentAccess = !access || request.headers.get('Authorization') === `Bearer ${access}`;
+
+  if (request.retried) {
+    if (usedCurrentAccess) {
+      redirectToLogin();
+    }
+    throw error;
+  }
+
+  const refresh = localStorage.getItem('refresh');
+  if (!refresh) {
+    redirectToLogin();
+    throw error;
+  }
+
+  request.retried = true;
+  if (!refreshInFlight && usedCurrentAccess) {
+    refreshInFlight = refreshSession(refresh, sessionVersion);
+  }
+  await refreshInFlight;
+
+  return api(request);
+});
 
 export default api;

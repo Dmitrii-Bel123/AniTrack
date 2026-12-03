@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import AuthLayout from '../components/layout/AuthLayout';
 
@@ -9,6 +9,7 @@ interface LoginForm {
 }
 
 export default function Login() {
+  const { state } = useLocation();
   const [form, setForm] = useState<LoginForm>({ username: '', password: '' });
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState(false);
@@ -37,6 +38,9 @@ export default function Login() {
   return (
     <AuthLayout title="С возвращением" subtitle="Войди, чтобы продолжить свою историю.">
         <form onSubmit={handleSubmit} className="auth-form">
+          {state?.passwordChanged === true && (
+            <div className="alert alert-success" role="status">Пароль изменён. Войди с новым паролем.</div>
+          )}
           {error && <div className="alert alert-error" role="alert">{error}</div>}
 
           <div className="input-group">

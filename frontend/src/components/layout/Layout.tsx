@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { IconArrowUpRight, IconLogout } from '@tabler/icons-react';
+import { clearSession } from '../../api/axios';
 import Wordmark from '../ui/Wordmark';
 
 const NAV = [
@@ -13,9 +14,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const logout = () => {
-    localStorage.removeItem('access');
-    localStorage.removeItem('refresh');
-    navigate('/login');
+    clearSession();
+    navigate('/login', { replace: true });
   };
 
   return (

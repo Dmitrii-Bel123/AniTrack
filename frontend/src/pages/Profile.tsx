@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { IconCamera, IconDownload } from '@tabler/icons-react';
-import api from '../api/axios';
+import { useNavigate } from 'react-router-dom';
+import api, { clearSession } from '../api/axios';
 import PageHeading from '../components/ui/PageHeading';
 import type { User } from '../types/index';
 
 export default function Profile() {
+  const navigate = useNavigate();
   const fileInput = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [exporting, setExporting] = useState(false);
@@ -22,7 +24,7 @@ export default function Profile() {
 
   const [pwForm, setPwForm] = useState({ old_password: '', new_password: '', confirm: '' });
   const [savingPw, setSavingPw] = useState(false);
-  const [pwMsg, setPwMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,14 +87,14 @@ export default function Profile() {
 
   const handlePwSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setPwMsg(null);
+    setPwError(null);
 
     if (pwForm.new_password !== pwForm.confirm) {
-      setPwMsg({ type: 'error', text: 'Новые пароли не совпадают' });
+      setPwError('Новые пароли не совпадают');
       return;
     }
     if (pwForm.new_password.length < 8) {
-      setPwMsg({ type: 'error', text: 'Пароль должен быть не короче 8 символов' });
+      setPwError('Пароль должен быть не короче 8 символов');
       return;
     }
 
@@ -102,10 +104,10 @@ export default function Profile() {
         old_password: pwForm.old_password,
         new_password: pwForm.new_password,
       });
-      setPwMsg({ type: 'success', text: 'Пароль изменён' });
-      setPwForm({ old_password: '', new_password: '', confirm: '' });
+      clearSession();
+      navigate('/login', { replace: true, state: { passwordChanged: true } });
     } catch {
-      setPwMsg({ type: 'error', text: 'Проверь текущий пароль и попробуй снова' });
+      setPwError('Проверь текущий пароль и попробуй снова');
     } finally {
       setSavingPw(false);
     }
@@ -203,11 +205,7 @@ export default function Profile() {
 
           <form className="account-panel" onSubmit={handlePwSubmit}>
             <h2>Смена пароля</h2>
-            {pwMsg && (
-              <div role="status" className={`alert ${pwMsg.type === 'success' ? 'alert-success' : 'alert-error'}`}>
-                {pwMsg.text}
-              </div>
-            )}
+            {pwError && <div role="alert" className="alert alert-error">{pwError}</div>}
             <div className="input-group">
               <label className="input-label" htmlFor="account-old_password">Текущий пароль</label>
               <input
