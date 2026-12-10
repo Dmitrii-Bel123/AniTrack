@@ -3,13 +3,16 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.status import HTTP_201_CREATED
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework import status
 
 
 from .serializers import RegistrationSerializer, UserSerializer, ChangePasswordSerializer
 
 
-# Create your views here.
+class LoginView(TokenObtainPairView):
+    throttle_scope = "authentication"
+
 
 class RegistrationAPIView(APIView):
     """
@@ -41,6 +44,7 @@ class ChangePasswordAPIView(APIView):
         Simple jwt сменить пароль
     """
     permission_classes = [IsAuthenticated]
+    throttle_scope = "change_password"
 
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data)
