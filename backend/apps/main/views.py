@@ -108,7 +108,13 @@ class AnimeSearchView(APIView):
                 {"detail":"Параметр q обязателен"},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        results = search_anime(query)
+        try:
+            results = search_anime(query)
+        except requests.exceptions.Timeout:
+            return Response({"detail":"Каталог не ответил вовремя"}, status=status.HTTP_504_GATEWAY_TIMEOUT)
+        except requests.exceptions.RequestException:
+            return Response({"detail":"Не удалось получить результаты из каталога"}, status=status.HTTP_502_BAD_GATEWAY)
+
         serializer = AnimeSearchSerializer(instance=results, many=True)
         return Response(serializer.data)
 

@@ -1,3 +1,5 @@
+from platform import release
+
 import requests
 import logging
 
@@ -12,15 +14,15 @@ JIKAN_API_URL = "https://api.tenrai.org/v1/"
 def search_anime(query: str) -> list:
     """Поиск аниме через Jikan. Ничего не сохраняем."""
     params = {'q':query, "limit":10}
-    try:
-        response = requests.get(f'{JIKAN_API_URL}anime/', params=params, timeout=10)
-        response.raise_for_status()
-        data = response.json()
-        logger.info(f"Получили data: !!!!!!!!!!!!!!!!!!!!")
-        return data.get("data", [])
-    except requests.RequestException as e:
-        logger.warning(f"API error: {e}")
-        return []
+    response = requests.get(f'{JIKAN_API_URL}anime/', params=params, timeout=10)
+    response.raise_for_status()
+    data = response.json()
+    results = data.get('data') if isinstance(data, dict) else None
+    if not isinstance(results, list):
+        raise requests.exceptions.RequestException(
+            "Каталог вернул ответ без списка data"
+        )
+    return results
 
 
 def fetch_anime_detail(mal_id: int) -> dict:
