@@ -1,5 +1,3 @@
-from platform import release
-
 import requests
 import logging
 

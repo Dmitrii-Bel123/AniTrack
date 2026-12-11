@@ -1,11 +1,28 @@
-from rest_framework import serializers
 from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
+
+from rest_framework import serializers
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
+
 from .models import User
 
 
+# Два параллельных запроса больше не получают две действительные пары токенов
+class SingleUseRefreshToken(RefreshToken):
+    def blacklist(self):
+        entry, created = super().blacklist()
+        if not created:
+            raise TokenError("Refresh-токен уже использован")
+        return entry, created
+
+
 class PasswordCheckedTokenRefreshSerializer(TokenRefreshSerializer):
+    token_class = SingleUseRefreshToken
+
+    @transaction.atomic
     def validate(self, attrs):
         refresh = self.token_class(attrs["refresh"])
         JWTAuthentication().get_user(refresh)
@@ -29,6 +46,13 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['id', 'email', 'username', 'avatar']
+
+    # Избавляемся от гонки, сохранять только изменяемые поля
+    def update(self, instance, validated_data):
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save(update_fields=validated_data.keys())
+        return instance
 
 class PublicUserSerializer(serializers.ModelSerializer):
     class Meta:

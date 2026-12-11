@@ -15,7 +15,7 @@ from apps.users.models import User
         pytest.param({"data": None}, None, 502, id="invalid-response"),
     ],
 )
-def test_anime_search(django_user_model, payload, error, expected_status):
+def test_anime_search(payload, error, expected_status):
     user = User.objects.create_user(username="test_user")
     client = APIClient()
     client.force_authenticate(user=user)

@@ -65,12 +65,12 @@ class UserAnimeDetailSerializer(serializers.ModelSerializer):
 # ─── API serializers ────────────────────────────────────────────────────────────────
 class AnimeSearchSerializer(serializers.Serializer):
     """Только для отображения результатов поиска без сохранения — не ModelSerializer."""
-    mal_id = serializers.IntegerField()
+    mal_id = serializers.IntegerField(min_value=0)
     title = serializers.CharField()
-    poster = serializers.SerializerMethodField()
-    episodes = serializers.IntegerField()
-    genres = serializers.SerializerMethodField()
-    synopsis = serializers.CharField()
+    poster = serializers.SerializerMethodField(required=False, allow_null=True)
+    episodes = serializers.IntegerField(required=False, allow_null=True)
+    genres = serializers.SerializerMethodField(required=False, allow_null=True)
+    synopsis = serializers.CharField(required=False, allow_null=True)
 
     def get_poster(self, obj):
         return obj.get('images', {}).get('jpg', {}).get('image_url')
