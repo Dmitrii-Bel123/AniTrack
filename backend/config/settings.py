@@ -53,6 +53,7 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'NUM_PROXIES': 1 # DRF будет брать единственный адрес, который установил Nginx
 }
 
 SIMPLE_JWT = {
@@ -60,7 +61,7 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
     'CHECK_REVOKE_TOKEN': True,
-    "TOKEN_REFRESH_SERIALIZER": "apps.users.serializers.PasswordCheckedTokenRefreshSerializer",
+    'TOKEN_REFRESH_SERIALIZER': 'apps.users.serializers.PasswordCheckedTokenRefreshSerializer',
     'BLACKLIST_AFTER_ROTATION': True,
 }
 
