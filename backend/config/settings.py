@@ -53,7 +53,9 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
-    'NUM_PROXIES': 1 # DRF будет брать единственный адрес, который установил Nginx
+    'NUM_PROXIES': 1, # DRF будет брать единственный адрес, который установил Nginx
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.LimitOffsetPagination',
+    'PAGE_SIZE': 20
 }
 
 SIMPLE_JWT = {

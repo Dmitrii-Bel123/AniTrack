@@ -8,6 +8,9 @@ import AnimeDetail from './pages/AnimeDetail';
 import MyList from './pages/MyList';
 import Search from './pages/Search';
 import Stats from './pages/Stats';
+import Clubs from './pages/Clubs';
+import ClubDetail from './pages/ClubDetail';
+import ClubAnime from './pages/ClubAnime';
 import Profile from './pages/Profile';
 
 function PrivateRoute({ children }: { children: ReactNode }) {
@@ -37,6 +40,9 @@ export default function App() {
         <Route path="/list/:id" element={<AppLayout><AnimeDetail /></AppLayout>} />
         <Route path="/search"  element={<AppLayout><Search /></AppLayout>} />
         <Route path="/stats"   element={<AppLayout><Stats /></AppLayout>} />
+        <Route path="/clubs" element={<AppLayout><Clubs /></AppLayout>} />
+        <Route path="/clubs/:clubId" element={<AppLayout><ClubDetail /></AppLayout>} />
+        <Route path="/clubs/:clubId/anime/:malId" element={<AppLayout><ClubAnime /></AppLayout>} />
         <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
       </Routes>
     </BrowserRouter>

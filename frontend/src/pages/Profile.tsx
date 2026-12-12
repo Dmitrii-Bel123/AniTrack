@@ -113,7 +113,7 @@ export default function Profile() {
     }
   };
 
-  const heading = <PageHeading index="03" label="Твоё пространство" title="Профиль" />;
+  const heading = <PageHeading index="04" label="Твоё пространство" title="Профиль" />;
   if (loading || !user) {
     return <div className="account">{heading}<section className="account-panel">
       {loading ? <p role="status">Загружаю профиль…</p> :

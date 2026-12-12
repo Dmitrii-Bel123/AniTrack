@@ -15,3 +15,10 @@ export async function fetchCollection(signal?: AbortSignal): Promise<UserAnime[]
   }
   return out;
 }
+
+export async function addToPlans(malId: number) {
+  const response = await api.post<UserAnime>('/anime/my/add/', { mal_id: malId, user_status: 'WW' }, {
+    validateStatus: status => status === 201 || status === 409,
+  });
+  return response.status === 409 ? null : response.data.id;
+}

@@ -2,28 +2,10 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { IconArrowLeft, IconEdit } from '@tabler/icons-react';
 import api from '../api/axios';
-import Poster from '../components/ui/Poster';
+import AnimeSheet, { type AnimeDetails } from '../components/ui/AnimeSheet';
 import type { AxiosResponse } from 'axios';
 
-
-
-
-interface DetailData {
-  mal_id: number;
-  url: string;
-  title: string;
-  title_japanese: string;
-  synopsis: string;
-  episodes: number;
-  status: string;
-  score: number;
-  year: number;
-  poster: string;
-  genres: string[];
-  studios: string[];
-  trailer: string | null;
-  airing: boolean;
-  source: string;
+interface DetailData extends AnimeDetails {
   user_anime_id: number;
   user_status: 'WW' | 'PR' | 'WD' | 'DR';
   user_rate: string | null;
@@ -121,33 +103,10 @@ export default function AnimeDetail() {
 
   if (!data) return <div role="alert">{error} <button className="outline-link" onClick={() => { setLoading(true); setError(''); setAttempt(n => n + 1); }}>Повторить</button> <Link to="/">В коллекцию</Link></div>;
 
-  const facts = [
-    ['Год', data.year], ['Количество серий', data.episodes], ['Студия', data.studios.join(', ')],
-    ['Статус выпуска', data.status], ['Оценка MyAnimeList', data.score],
-  ].filter(([, value]) => value != null && value !== '');
-
   return (
     <article className="title-sheet">
       <Link className="sheet-back" to="/"><IconArrowLeft size={17} /> Моя коллекция</Link>
-      <div className="sheet-grid">
-        <div className="sheet-rail">
-        <div className="sheet-art">
-          <Poster src={data.poster} alt={`Постер «${data.title}»`} eager />
-        </div>
-        <aside className="sheet-facts">
-          <h2>О тайтле</h2>
-          <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-          {data.trailer && <a href={data.trailer} target="_blank" rel="noreferrer">Смотреть трейлер ↗</a>}
-          {data.url && <a href={data.url} target="_blank" rel="noreferrer">MyAnimeList ↗</a>}
-          {!facts.length && !data.url && !data.trailer && <p>Пока нет сведений.</p>}
-        </aside>
-        </div>
-        <div className="sheet-main">
-        <header className="sheet-heading">
-          <h1>{data.title || 'Запись в коллекции'}</h1>
-          {data.title_japanese && <p lang="ja">{data.title_japanese}</p>}
-          {data.genres.length > 0 && <ul>{data.genres.map(g => <li key={g}>{g}</li>)}</ul>}
-        </header>
+      <AnimeSheet data={data}>
         <section className="sheet-record">
           <div className="sheet-toolbar"><h2>Моя запись</h2>
             {!editing && <button disabled={deleting} onClick={() => { setError(''); setEditing(true); }}>
@@ -180,10 +139,7 @@ export default function AnimeDetail() {
             {data.user_note && <div className="sheet-note"><h3>Моя заметка</h3><p>{data.user_note}</p></div>}
           </>}
         </section>
-
-        <section className="sheet-description"><h2>Описание</h2><p>{data.synopsis || 'Описание пока не добавлено.'}</p></section>
-        </div>
-      </div>
+      </AnimeSheet>
       {!editing && <footer><button disabled={deleting} onClick={handleDelete}>{deleting ? 'Удаляю…' : 'Удалить из коллекции'}</button></footer>}
     </article>
   );

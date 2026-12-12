@@ -207,7 +207,7 @@ class ClubListView(generics.ListCreateAPIView):
     permission_classes = [IsAuthenticated,]
     filter_backends = [OrderingFilter, SearchFilter]
     ordering_fields = ['member_count', 'created_at']
-    ordering = ['-member_count']
+    ordering = ['-member_count', 'id']
     search_fields = ['name']
 
     def perform_create(self, serializer):

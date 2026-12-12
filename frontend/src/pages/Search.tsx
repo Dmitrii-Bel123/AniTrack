@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { IconSearch, IconPlus, IconCheck, IconX, IconPlanet } from '@tabler/icons-react';
 import api from '../api/axios';
+import { addToPlans } from '../api/collection';
+import type { Club } from '../types';
 import PageHeading from '../components/ui/PageHeading';
 import Poster from '../components/ui/Poster';
 import type { AxiosResponse } from 'axios';
@@ -17,9 +19,9 @@ interface SearchResult {
 
 interface AddedMap { [mal_id: number]: 'adding' | 'added' | 'exists'; }
 
-export default function Search({ onAdded }: { onAdded?: () => void }) {
+export default function Search({ club, onAdded }: { club?: Club; onAdded?: () => void }) {
   const [params] = useSearchParams();
-  const [query,   setQuery]   = useState(params.get('q') ?? '');
+  const [query,   setQuery]   = useState(club ? '' : params.get('q') ?? '');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState('');
@@ -28,41 +30,50 @@ export default function Search({ onAdded }: { onAdded?: () => void }) {
   const [searched, setSearched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const searchRequest = useRef<AbortController | null>(null);
+
   const handleSearch = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const q = query.trim();
     if (!q) return;
+    searchRequest.current?.abort();
+    const controller = new AbortController();
+    searchRequest.current = controller;
 
     setLoading(true);
     setError('');
     setResults([]);
 
     try {
-      const r: AxiosResponse<SearchResult[]> = await api.get(`/anime/search/?q=${encodeURIComponent(q)}`);
+      const r: AxiosResponse<SearchResult[]> = await api.get('/anime/search/', {
+        params: { q }, signal: controller.signal,
+      });
       setResults(r.data);
       setSearched(true);
       if (r.data.length === 0) setError('Ничего не найдено. Попробуй другой запрос.');
     } catch {
-      setError('Ошибка поиска. Попробуй позже.');
+      if (!controller.signal.aborted) setError('Ошибка поиска. Попробуй позже.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
-  const handleAdd = async (mal_id: number, status = 'WW') => {
+  const handleAdd = async (mal_id: number) => {
     setError('');
     setAdded(prev => ({ ...prev, [mal_id]: 'adding' }));
     try {
-      const response = await api.post('/anime/my/add/', { mal_id, user_status: status });
-      if (response.status === 201 && response.data.id) {
-        onAdded?.();
-        setEntryIds(prev => ({ ...prev, [mal_id]: response.data.id }));
-        setAdded(prev => ({ ...prev, [mal_id]: 'added' }));
-      } else if (response.data.detail === 'Аниме уже есть в вашем списке') {
-        setAdded(prev => ({ ...prev, [mal_id]: 'exists' }));
+      if (club) {
+        await api.post(`/anime/clubs/${club.id}/anime/`, { mal_id });
       } else {
-        throw new Error('add failed');
+        const id = await addToPlans(mal_id);
+        if (id === null) {
+          setAdded(prev => ({ ...prev, [mal_id]: 'exists' }));
+          return;
+        }
+        setEntryIds(prev => ({ ...prev, [mal_id]: id }));
       }
+      setAdded(prev => ({ ...prev, [mal_id]: 'added' }));
+      onAdded?.();
     } catch {
       setError('Не удалось добавить тайтл. Попробуй ещё раз.');
       setAdded(prev => {
@@ -74,11 +85,12 @@ export default function Search({ onAdded }: { onAdded?: () => void }) {
   };
 
   // Переход из коллекции: /search?q=... запускает поиск сразу
-  const autoRan = useRef(false);
   useEffect(() => {
-    if (autoRan.current || !params.get('q')) return;
-    autoRan.current = true;
-    handleSearch();
+    const timer = !club && params.get('q') ? setTimeout(() => handleSearch(), 0) : undefined;
+    return () => {
+      clearTimeout(timer);
+      searchRequest.current?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -87,8 +99,8 @@ export default function Search({ onAdded }: { onAdded?: () => void }) {
 
       {/* Заголовок */}
       <div className="search-hero">
-        <PageHeading index="+" label="Новая история" title="Добавить аниме" />
-        <p className="db-sub">Ищи по базе MyAnimeList и добавляй в свой список</p>
+        <PageHeading index="+" label={club ? 'Подборка клуба' : 'Новая история'} title="Добавить аниме" />
+        <p className="db-sub">{club ? `В клуб «${club.name}»` : 'Ищи по базе MyAnimeList и добавляй в свой список'}</p>
       </div>
 
       {/* Строка поиска */}
@@ -107,7 +119,15 @@ export default function Search({ onAdded }: { onAdded?: () => void }) {
             <button
               type="button"
               className="search-bar__clear" aria-label="Очистить поиск"
-              onClick={() => { setQuery(''); setResults([]); setSearched(false); inputRef.current?.focus(); }}
+              onClick={() => {
+                searchRequest.current?.abort();
+                setLoading(false);
+                setError('');
+                setQuery('');
+                setResults([]);
+                setSearched(false);
+                inputRef.current?.focus();
+              }}
             >
               <IconX size={16} aria-hidden="true" />
             </button>
@@ -150,7 +170,8 @@ export default function Search({ onAdded }: { onAdded?: () => void }) {
           <p className="search-count">{results.length} результатов</p>
           <div className="search-grid">
             {results.map(item => {
-              const state = added[item.mal_id];
+              const inClub = club?.animes.some(anime => anime.mal_id === item.mal_id);
+              const state = added[item.mal_id] ?? (inClub ? 'exists' : undefined);
               return (
                 <div key={item.mal_id} className="search-card">
                   <div className="search-card__poster">
@@ -182,11 +203,11 @@ export default function Search({ onAdded }: { onAdded?: () => void }) {
                     >
                       {state === 'adding' && <span className="spinner" style={{ width:13, height:13 }} />}
                       {state === 'added'  && <><IconCheck size={13} stroke={2} /> Добавлено</>}
-                      {state === 'exists' && 'Уже в списке'}
-                      {!state            && <><IconPlus  size={13} stroke={2} /> В планы</>}
+                      {state === 'exists' && (club ? 'Уже в клубе' : 'Уже в списке')}
+                      {!state            && <><IconPlus  size={13} stroke={2} /> {club ? 'В клуб' : 'В планы'}</>}
                     </button>
                     {entryIds[item.mal_id] && <Link className="col-link" to={`/list/${entryIds[item.mal_id]}`}>О тайтле →</Link>}
-                    {state === 'exists' && <Link className="col-link" to="/" onClick={e => e.currentTarget.closest('dialog')?.close()}>Открыть коллекцию →</Link>}
+                    {!club && state === 'exists' && <Link className="col-link" to="/" onClick={e => e.currentTarget.closest('dialog')?.close()}>Открыть коллекцию →</Link>}
                   </div>
                 </div>
               );

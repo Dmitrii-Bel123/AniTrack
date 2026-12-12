@@ -7,6 +7,7 @@ import Wordmark from '../ui/Wordmark';
 const NAV = [
   { to: '/',        label: 'Коллекция',  end: true },
   { to: '/stats',   label: 'Статистика' },
+  { to: '/clubs',   label: 'Клубы' },
   { to: '/profile', label: 'Профиль' },
 ];
 
